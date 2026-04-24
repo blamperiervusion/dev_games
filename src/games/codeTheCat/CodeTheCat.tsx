@@ -3,9 +3,26 @@ import type { ArcadeGameProps } from "../types"
 
 type Step = { label: string; id: string }
 
-const PUZZLES: { goal: string; order: string[]; steps: Step[]; bonus: number }[] = [
+const PUZZLES: {
+  name: string
+  goal: string
+  order: string[]
+  steps: Step[]
+  bonus: number
+}[] = [
   {
-    goal: "Le matin : réveil, manger, puis code.",
+    name: "Niv. 1",
+    goal: "Le chat doit d’abord manger, puis coder.",
+    order: ["eat", "code"],
+    steps: [
+      { id: "code", label: "coder();" },
+      { id: "eat", label: "manger();" },
+    ],
+    bonus: 100,
+  },
+  {
+    name: "Niv. 2",
+    goal: "Matin : réveil, manger, puis code.",
     order: ["wake", "eat", "code"],
     steps: [
       { id: "eat", label: "manger();" },
@@ -15,7 +32,8 @@ const PUZZLES: { goal: string; order: string[]; steps: Step[]; bonus: number }[]
     bonus: 200,
   },
   {
-    goal: "Si faim, manger ; sinon dormir, puis code.",
+    name: "Niv. 3",
+    goal: "Si faim : manger, puis toujours finir en codant (ignore « dormir » ici).",
     order: ["ifhungry", "eat", "code"],
     steps: [
       { id: "ifhungry", label: "if (faim)" },
@@ -26,6 +44,7 @@ const PUZZLES: { goal: string; order: string[]; steps: Step[]; bonus: number }[]
     bonus: 350,
   },
   {
+    name: "Niv. 4",
     goal: "Refactor, tests, commit.",
     order: ["refactor", "test", "commit"],
     steps: [
@@ -55,15 +74,13 @@ export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
     if (done) return
     const ok = puzzle.order.every((id, i) => sequence[i] === id)
     if (!ok) {
-      setMsg("Mauvais ordre — recommence la ligne.")
-      setSequence([])
+      setMsg("Mauvais ordre — clique « Effacer » et réessaie.")
       return
     }
     setMsg("Parfait ! Le chat miaule de joie.")
     const newRound = round + 1
     if (newRound >= PUZZLES.length) {
-      const total = PUZZLES.reduce((a, p) => a + p.bonus, 0) + 100
-      onReportScore(total)
+      onReportScore(PUZZLES.reduce((a, p) => a + p.bonus, 0) + 100)
     } else {
       onReportScore(
         PUZZLES.slice(0, newRound).reduce((a, p) => a + p.bonus, 0) + 50,
@@ -81,14 +98,16 @@ export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
   return (
     <div className="mx-auto max-w-lg space-y-4 p-2 text-center">
       <p className="text-sm text-zinc-400">
-        Clique les blocs dans le bon ordre, puis valide. Record : {highScore}
+        {round + 1}/{PUZZLES.length} ateliers. Clique les blocs dans l’ordre, puis
+        valide. Record {highScore}
       </p>
       {!done && puzzle && (
         <>
+          <p className="text-sm font-medium text-cyan-300/90">{puzzle.name}</p>
           <p className="font-medium text-violet-200">{puzzle.goal}</p>
           <p className="text-xs text-zinc-500">
-            Sélection actuelle :{" "}
-            {sequence.length ? sequence.join(" → ") : "(vide)"}
+            Chaîne :{" "}
+            {sequence.length ? sequence.join(" → ") : "(clique des blocs)"}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             {puzzle.steps.map((s) => (
@@ -124,7 +143,7 @@ export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
         </>
       )}
       {done && (
-        <p className="text-emerald-300">Tous les niveaux complétés ! Miaou.</p>
+        <p className="text-emerald-300">Tous les ateliers complétés ! Miaou.</p>
       )}
       {msg && <p className="text-sm text-zinc-300">{msg}</p>}
     </div>

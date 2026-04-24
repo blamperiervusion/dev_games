@@ -9,7 +9,7 @@ const SLOT_X = 220
 
 function createSceneClass(onEnd: (score: number) => void) {
   return class TdScene extends Phaser.Scene {
-    gold = 60
+    gold = 90
     kills = 0
     leaked = 0
     spawnAcc = 0
@@ -59,17 +59,17 @@ function createSceneClass(onEnd: (score: number) => void) {
       this.physics.add.existing(c, false)
       const b = c.body as Phaser.Physics.Arcade.Body
       b.setVelocityX(-28 - this.wave * 2)
-      c.setData("hp", 36 + this.wave * 4)
+      c.setData("hp", 22 + this.wave * 3)
       this.enemies.push(c)
     }
 
     tryPlace(px: number, py: number) {
       if (this.over) return
-      const costs = [14, 18, 16]
+      const costs = [8, 12, 10]
       const k = this.cycle
       if (this.gold < costs[k]) return
       const slotY = py < H / 2 ? H * 0.35 : H * 0.65
-      if (Math.abs(px - SLOT_X) > 90) return
+      if (Math.abs(px - SLOT_X) > 140) return
       this.gold -= costs[k]
       const col = k === 0 ? 0xa855f7 : k === 1 ? 0xf59e0b : 0x14b8a6
       const g = this.add.circle(SLOT_X, slotY, 12, col)
@@ -87,10 +87,10 @@ function createSceneClass(onEnd: (score: number) => void) {
     update(_: number, delta: number) {
       if (this.over) return
       this.spawnAcc += delta
-      if (this.spawnAcc > Math.max(900, 2200 - this.wave * 40)) {
+      if (this.spawnAcc > Math.max(1600, 2400 - this.wave * 40)) {
         this.spawnAcc = 0
         this.spawn()
-        if (this.enemies.length > 5) this.wave += 1
+        if (this.enemies.length > 4) this.wave += 1
       }
       for (const tw of this.towers) {
         let cd = tw.getData("cd") as number
@@ -122,7 +122,7 @@ function createSceneClass(onEnd: (score: number) => void) {
             this.kills += 1
           }
         } else {
-          tw.setData("cd", cd)
+          tw.setData("cd", 0)
         }
       }
       for (const e of this.enemies) {

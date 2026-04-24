@@ -1,17 +1,49 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { ArcadeGameProps } from "../types"
 
-const ROUNDS = 5
-const SECONDS = 12
+type Challenge = { a: string; b: string; hint: string }
 
-const POOL: { a: string; b: string }[] = [
-  { a: "^\\d$", b: "^3$" },
-  { a: "hello", b: "hell" },
-  { a: "^[a-c]+$", b: "b" },
-  { a: "^\\w+$", b: "ok" },
-  { a: "^3|7$", b: "7" },
-  { a: "foo|bar", b: "ar" },
-]
+function verify(c: Challenge): boolean {
+  try {
+    const r1 = new RegExp(c.a, "i")
+    const r2 = new RegExp(c.b, "i")
+    return r1.test(c.hint) && r2.test(c.hint)
+  } catch {
+    return false
+  }
+}
+
+const EASY: Challenge[] = [
+  { a: "^3$", b: "^3$", hint: "3" },
+  { a: "^a$", b: "^a$", hint: "a" },
+  { a: "hello", b: "ello", hint: "hello" },
+  { a: "^ok$", b: "ok", hint: "ok" },
+  { a: "^42$", b: "42", hint: "42" },
+  { a: "test", b: "es", hint: "test" },
+].filter(verify)
+
+const MEDIUM: Challenge[] = [
+  { a: "^[a-z]+$", b: "^cat$", hint: "cat" },
+  { a: "^\\d\\d$", b: "^99$", hint: "99" },
+  { a: "foo|bar", b: "bar", hint: "bar" },
+  { a: "^hi$", b: "h", hint: "hi" },
+  { a: "^[A-Z]+$", b: "OK", hint: "OK" },
+  { a: "^.{3}$", b: "z{3}", hint: "zzz" },
+].filter(verify)
+
+const HARD: Challenge[] = [
+  { a: "^[a-c]+$", b: "b+", hint: "abc" },
+  { a: "^3|7$", b: "^7$", hint: "7" },
+  { a: "^\\w{4}$", b: "code", hint: "code" },
+  { a: "(ab)+", b: "^abab$", hint: "abab" },
+  { a: "^a.*z$", b: "catz", hint: "acatz" },
+].filter(verify)
+
+const LEVELS = [
+  { name: "Niveau 1 — Débutant", pool: EASY, seconds: 14, count: 2 },
+  { name: "Niveau 2 — Confirmé", pool: MEDIUM, seconds: 11, count: 2 },
+  { name: "Niveau 3 — Expert", pool: HARD, seconds: 9, count: 2 },
+] as const
 
 type Phase = "ready" | "round" | "end"
 
@@ -25,15 +57,22 @@ function safeTest(pattern: string, s: string) {
 
 export function RegexRumble({ onReportScore, highScore }: ArcadeGameProps) {
   const [phase, setPhase] = useState<Phase>("ready")
-  const [round, setRound] = useState(0)
+  const [levelIdx, setLevelIdx] = useState(0)
+  const [roundInLevel, setRoundInLevel] = useState(0)
   const [input, setInput] = useState("")
-  const [tLeft, setTLeft] = useState(SECONDS)
+  const [tLeft, setTLeft] = useState(LEVELS[0].seconds)
   const [score, setScore] = useState(0)
   const [lastMsg, setLastMsg] = useState("")
   const scoreRef = useRef(0)
   const deadlineRef = useRef(0)
-
-  const pair = useMemo(() => POOL[round % POOL.length], [round])
+  const level = LEVELS[levelIdx] ?? LEVELS[0]
+  const pool = level.pool
+  const challengeIndex =
+    (roundInLevel + levelIdx * 7) % Math.max(1, pool.length)
+  const pair = useMemo(
+    () => pool[challengeIndex] ?? pool[0],
+    [pool, challengeIndex],
+  )
 
   useEffect(() => {
     scoreRef.current = score
@@ -41,7 +80,8 @@ export function RegexRumble({ onReportScore, highScore }: ArcadeGameProps) {
 
   useEffect(() => {
     if (phase !== "round") return
-    deadlineRef.current = Date.now() + SECONDS * 1000
+    const sec = level.seconds
+    deadlineRef.current = Date.now() + sec * 1000
     const id = setInterval(() => {
       const left = Math.max(0, (deadlineRef.current - Date.now()) / 1000)
       setTLeft(left)
@@ -53,51 +93,68 @@ export function RegexRumble({ onReportScore, highScore }: ArcadeGameProps) {
       }
     }, 100)
     return () => clearInterval(id)
-  }, [phase, round, onReportScore])
+  }, [phase, levelIdx, roundInLevel, level.seconds, onReportScore])
 
   const start = () => {
     setScore(0)
     scoreRef.current = 0
-    setRound(0)
+    setLevelIdx(0)
+    setRoundInLevel(0)
     setInput("")
     setLastMsg("")
+    setTLeft(LEVELS[0].seconds)
     setPhase("round")
   }
 
   const attack = () => {
     if (phase !== "round") return
-    const s = input
+    const s = input.trim()
     const ok1 = safeTest(pair.a, s)
     const ok2 = safeTest(pair.b, s)
     let add = 0
     if (ok1 && ok2) {
-      add = 120
-      setLastMsg("Combo ! +120")
+      add = 100 + levelIdx * 25
+      setLastMsg(`Combo ! +${add}`)
     } else if (ok1 || ok2) {
-      add = 40
-      setLastMsg("Touché partiel +40")
+      add = 35
+      setLastMsg("Touché partiel +35")
     } else {
-      setLastMsg("Aucun motif — 0")
+      setLastMsg(`Indice : « ${pair.hint} » marche. Réessaie.`)
     }
     const next = score + add
     setScore(next)
     scoreRef.current = next
-    if (round + 1 >= ROUNDS) {
-      setPhase("end")
-      onReportScore(next)
+    const maxR = level.count
+    if (roundInLevel + 1 >= maxR) {
+      if (levelIdx + 1 >= LEVELS.length) {
+        setPhase("end")
+        onReportScore(next)
+        setLastMsg("Tous les niveaux terminés !")
+      } else {
+        const ni = levelIdx + 1
+        setLevelIdx(ni)
+        setRoundInLevel(0)
+        setInput("")
+        setTLeft(LEVELS[ni]?.seconds ?? 12)
+        setLastMsg(`${LEVELS[ni]?.name ?? ""} — prêt ?`)
+      }
     } else {
-      setRound((r) => r + 1)
+      setRoundInLevel((r) => r + 1)
       setInput("")
-      deadlineRef.current = Date.now() + SECONDS * 1000
-      setTLeft(SECONDS)
+      setTLeft(level.seconds)
     }
   }
+
+  const totalRounds = LEVELS.reduce((a, l) => a + l.count, 0)
+  const doneRounds =
+    LEVELS.slice(0, levelIdx).reduce((a, l) => a + l.count, 0) + roundInLevel
 
   return (
     <div className="mx-auto max-w-xl space-y-4 p-2 text-center">
       <p className="text-sm text-zinc-400">
-        Saisis une chaîne testée par <strong>les deux</strong> motifs.{" "}
-        {ROUNDS} attaques · Record : {highScore}
+        Chaque motif doit matcher ta chaîne.{" "}
+        <span className="text-cyan-400/90">{level.name}</span> — manche{" "}
+        {roundInLevel + 1}/{level.count} · Record {highScore}
       </p>
       {phase === "ready" && (
         <button
@@ -113,12 +170,16 @@ export function RegexRumble({ onReportScore, highScore }: ArcadeGameProps) {
           {phase === "round" && (
             <>
               <p className="text-xs text-zinc-500">
-                Round {round + 1}/{ROUNDS} — Temps: {tLeft.toFixed(1)}s
+                Progression {doneRounds + 1}/{totalRounds} — Temps:{" "}
+                {tLeft.toFixed(1)}s
               </p>
-              <p className="mt-2 font-mono text-sm break-all text-amber-200">
+              <p className="mt-1 text-xs text-emerald-400/80">
+                Astuce (solution possible) : {pair.hint}
+              </p>
+              <p className="mt-2 break-all font-mono text-sm text-amber-200">
                 Motif 1: /{pair.a}/
               </p>
-              <p className="font-mono text-sm break-all text-amber-200/90">
+              <p className="break-all font-mono text-sm text-amber-200/90">
                 Motif 2: /{pair.b}/
               </p>
               <input

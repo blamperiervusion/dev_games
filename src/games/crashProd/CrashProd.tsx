@@ -43,9 +43,11 @@ export function CrashProd({ onReportScore, highScore }: ArcadeGameProps) {
       timeRef.current += TICK_MS / 1000
       setTime((t) => t + TICK_MS / 1000)
       setStability((s) => {
-        let next = s - 0.7 - Math.random() * 0.4
-        if (Math.random() < 0.12) {
-          const hit = 5 + Math.floor(Math.random() * 10)
+        const wave = 1 + Math.min(5, Math.floor(timeRef.current / 22))
+        const k = 1 + (wave - 1) * 0.12
+        let next = s - (0.44 + Math.random() * 0.28) * k
+        if (Math.random() < 0.07) {
+          const hit = 4 + Math.floor(Math.random() * 6)
           next -= hit
           logLine(`ALERTE : incident aléatoire -${hit}`)
         }
@@ -90,6 +92,10 @@ export function CrashProd({ onReportScore, highScore }: ArcadeGameProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-300">
         <span>
           Tenu : <strong className="text-cyan-300">{time.toFixed(1)}s</strong>
+        </span>
+        <span>
+          Vague {1 + Math.min(5, Math.floor(time / 22))} (la difficulté augmente
+          lentement)
         </span>
         <span>Record : {highScore}</span>
       </div>

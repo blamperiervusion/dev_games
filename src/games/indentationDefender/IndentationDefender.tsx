@@ -39,7 +39,8 @@ function createSceneClass(onEnd: (score: number) => void) {
       const b = this.add.circle(W - 20, y, 12, 0xef4444)
       b.setName("bug")
       this.physics.add.existing(b, false)
-      ;(b.body as Phaser.Physics.Arcade.Body).setVelocity(-80 - this.wave * 6, 0)
+      const spd = Math.min(110, 48 + this.wave * 5)
+      ;(b.body as Phaser.Physics.Arcade.Body).setVelocityX(-spd)
       this.bugs.push(b)
     }
 
@@ -58,10 +59,10 @@ function createSceneClass(onEnd: (score: number) => void) {
       this.shield.y = Phaser.Math.Clamp(this.shield.y, 40, H - 40)
 
       if (this.time.now > this.spawnT) {
-        this.spawnT = this.time.now + Math.max(400, 900 - this.wave * 20)
+        this.spawnT = this.time.now + Math.max(650, 1200 - this.wave * 35)
         this.spawnBug()
-        if (this.bugs.length > 8 + this.wave) this.wave += 1
       }
+      this.wave = Math.min(12, 1 + Math.floor(this.killed / 6))
 
       for (const b of this.bugs) {
         if (!b.active) continue

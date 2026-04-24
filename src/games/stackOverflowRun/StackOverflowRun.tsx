@@ -28,6 +28,7 @@ function createSceneClass(onEnd: (score: number) => void) {
 
     create() {
       this.t0 = this.time.now
+      this.spawnAt = this.time.now + 2200
       this.cursors = this.input.keyboard?.createCursorKeys()
       this.space = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
       this.bird = this.add.circle(100, 250, 12, 0x38bdf8) as Bird
@@ -37,8 +38,8 @@ function createSceneClass(onEnd: (score: number) => void) {
     }
 
     spawn() {
-      const gap = 120
-      const y0 = 100 + Math.random() * (H - gap - 200)
+      const gap = 148
+      const y0 = 88 + Math.random() * (H - gap - 176)
       const w = 48
       const x = W + 80
       const top = this.add.rectangle(x, y0 - gap / 2 - 200, w, 400, 0x475569)
@@ -74,10 +75,10 @@ function createSceneClass(onEnd: (score: number) => void) {
       this.bird.y = Phaser.Math.Clamp(this.bird.y, 16, H - 16)
 
       if (this.time.now > this.spawnAt) {
-        this.spawnAt = this.time.now + 1600
+        this.spawnAt = this.time.now + 1750
         this.spawn()
       }
-      const scroll = 150 * dt
+      const scroll = 128 * dt
       for (const w of this.walls) {
         if (!w.active) continue
         w.x -= scroll

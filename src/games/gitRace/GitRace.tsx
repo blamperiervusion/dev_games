@@ -42,18 +42,39 @@ function createSceneClass(onEnd: (score: number) => void) {
         .text(GOAL_X, 32, "master", { fontSize: "20px", color: "#86efac" })
         .setOrigin(0.5, 0)
 
-      for (let i = 0; i < 14; i++) {
-        const x = 200 + (i * 120) % (GOAL_X - 250)
-        const y = Phaser.Utils.Array.GetRandom(LANES) as number
-        const c = this.add.circle(x, y, 8, 0xfacc15)
-        this.commits.push(c)
+      const taken: { x: number; y: number; r: number }[] = []
+      const minD = 52
+      const addDot = (x: number, y: number, r: number) => {
+        taken.push({ x, y, r })
       }
-      for (let i = 0; i < 8; i++) {
-        const x = 250 + (i * 200) % (GOAL_X - 300)
-        const y = Phaser.Utils.Array.GetRandom(LANES) as number
-        const r = this.add.rectangle(x, y, 64, 26, 0xb91c1c, 0.7)
-        this.add.text(x - 20, y - 6, "merge", { fontSize: "10px", color: "#fff" })
-        this.conflicts.push(r)
+      const ok = (x: number, y: number, r: number) =>
+        !taken.some(
+          (p) => Phaser.Math.Distance.Between(x, y, p.x, p.y) < r + p.r + minD,
+        )
+      for (let i = 0; i < 12; i++) {
+        for (let k = 0; k < 20; k++) {
+          const x = 180 + (i * 150 + k * 17) % (GOAL_X - 300)
+          const y = LANES[i % LANES.length]! + (k % 2 === 0 ? 0 : 22)
+          if (ok(x, y, 8)) {
+            const c = this.add.circle(x, y, 8, 0xfacc15)
+            this.commits.push(c)
+            addDot(x, y, 8)
+            break
+          }
+        }
+      }
+      for (let j = 0; j < 6; j++) {
+        for (let k = 0; k < 25; k++) {
+          const x = 400 + (j * 260 + k * 11) % (GOAL_X - 500)
+          const y = LANES[(j * 2 + 1) % LANES.length]! + 30 * ((k + j) % 2)
+          if (ok(x, y, 32)) {
+            const r = this.add.rectangle(x, y, 64, 26, 0xb91c1c, 0.7)
+            this.add.text(x - 20, y - 6, "merge", { fontSize: "10px", color: "#fff" })
+            this.conflicts.push(r)
+            addDot(x, y, 32)
+            break
+          }
+        }
       }
       this.player = this.add.rectangle(100, 240, 28, 18, 0x38bdf8) as Player
       this.physics.add.existing(this.player, false)
@@ -104,7 +125,7 @@ function createSceneClass(onEnd: (score: number) => void) {
           o.y,
         )
         if (d < 40) {
-          this.slowUntil = t + 800
+          this.slowUntil = t + 600
         }
       }
       if (this.player.x > GOAL_X) {

@@ -1,52 +1,82 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { ArcadeGameProps } from "../types"
 
-const PLAYER_MAX = 40
-const BOSS_MAX = 45
+const LEVELS = [
+  { name: "Niv. 1", playerMax: 45, bossMax: 36, selfDmg: 6, badScale: 1 },
+  { name: "Niv. 2", playerMax: 40, bossMax: 44, selfDmg: 7, badScale: 1 },
+  { name: "Niv. 3", playerMax: 38, bossMax: 50, selfDmg: 8, badScale: 1.1 },
+] as const
 
-const MOVES: { id: string; line: string; good: boolean; bossDmg: number; selfDmg: number; label: string }[] = [
-  { id: "1", line: "const x = 1;", good: true, bossDmg: 9, selfDmg: 0, label: "Attaque sûre" },
-  { id: "2", line: "const x = 1", good: false, bossDmg: 0, selfDmg: 8, label: "Oubli de ;" },
-  { id: "3", line: "return 0;", good: true, bossDmg: 11, selfDmg: 0, label: "Return clean" },
-  { id: "4", line: "if (a) a++", good: false, bossDmg: 0, selfDmg: 7, label: "if sans point-virgule" },
-  { id: "5", line: "void main() {}", good: true, bossDmg: 10, selfDmg: 0, label: "Signature valide" },
+const MOVES_BASE: {
+  id: string
+  line: string
+  good: boolean
+  bossDmg: number
+  selfDmg: number
+  label: string
+}[] = [
+  { id: "1", line: "const x = 1;", good: true, bossDmg: 11, selfDmg: 0, label: "Attaque sûre" },
+  { id: "2", line: "const x = 1", good: false, bossDmg: 0, selfDmg: 7, label: "Oubli de ;" },
+  { id: "3", line: "return 0;", good: true, bossDmg: 12, selfDmg: 0, label: "Return clean" },
+  { id: "4", line: "if (a) a++", good: false, bossDmg: 0, selfDmg: 6, label: "if sans ;" },
+  { id: "5", line: "void run() {}", good: true, bossDmg: 10, selfDmg: 0, label: "Signature propre" },
 ]
 
 type Phase = "play" | "win" | "lose"
 
 export function SemicolonQuest({ onReportScore, highScore }: ArcadeGameProps) {
-  const [pHp, setPHp] = useState(PLAYER_MAX)
-  const [bHp, setBHp] = useState(BOSS_MAX)
+  const [levelIdx, setLevelIdx] = useState(0)
+  const cfg = LEVELS[levelIdx] ?? LEVELS[0]
+  const [pHp, setPHp] = useState<number>(LEVELS[0].playerMax)
+  const [bHp, setBHp] = useState<number>(LEVELS[0].bossMax)
+  const pHpRef = useRef(pHp)
+  useEffect(() => {
+    pHpRef.current = pHp
+  }, [pHp])
   const [turn, setTurn] = useState(1)
-  const [log, setLog] = useState<string[]>(["Le point-virgule boss arrive."])
+  const [log, setLog] = useState<string[]>([cfg.name + " — le boss est là."])
   const [phase, setPhase] = useState<Phase>("play")
 
   const reset = () => {
-    setPHp(PLAYER_MAX)
-    setBHp(BOSS_MAX)
+    setLevelIdx(0)
+    const c = LEVELS[0]
+    setPHp(c.playerMax)
+    setBHp(c.bossMax)
     setTurn(1)
-    setLog(["Nouveau duel."])
+    setLog([c.name + " — le boss est là."])
     setPhase("play")
   }
 
-  const play = (m: (typeof MOVES)[number]) => {
+  const play = (m: (typeof MOVES_BASE)[number]) => {
     if (phase !== "play") return
-    setLog((l) => [
-      `T${turn}: ${m.line} — ${m.good ? "valide" : "syntaxe bancale"}`,
-      ...l,
-    ].slice(0, 5))
+    const self = m.good ? 0 : Math.ceil(m.selfDmg * cfg.badScale)
+    setLog((l) =>
+      [
+        `T${turn}: ${m.line} — ${m.good ? "valide" : "syntaxe bancale"}`,
+        ...l,
+      ].slice(0, 5),
+    )
     if (m.good) {
       setBHp((h) => {
         const n = h - m.bossDmg
         if (n <= 0) {
           setPhase("win")
-          onReportScore(pHp * 20 + 200 - turn * 2)
+          if (levelIdx >= LEVELS.length - 1) {
+            onReportScore(
+              Math.max(
+                0,
+                Math.floor(
+                  pHpRef.current * 22 + 380 - turn * 2 + levelIdx * 50,
+                ),
+              ),
+            )
+          }
         }
         return n
       })
     } else {
       setPHp((h) => {
-        const n = h - m.selfDmg
+        const n = h - self
         if (n <= 0) {
           setPhase("lose")
           onReportScore(0)
@@ -57,58 +87,95 @@ export function SemicolonQuest({ onReportScore, highScore }: ArcadeGameProps) {
     setTurn((t) => t + 1)
   }
 
+  const nextLevel = () => {
+    if (levelIdx + 1 >= LEVELS.length) return
+    const n = levelIdx + 1
+    const c = LEVELS[n]
+    setLevelIdx(n)
+    setPHp(c.playerMax)
+    setBHp(c.bossMax)
+    setTurn(1)
+    setPhase("play")
+    setLog([`→ ${c.name} : le boss se renforce.`])
+  }
+
   return (
     <div className="mx-auto max-w-lg space-y-4 p-2">
       <p className="text-center text-sm text-zinc-400">
-        Vaincs le point-virgule géant. Les lignes <strong>invalides</strong> te
-        blessent. Record : {highScore}
+        {cfg.name} — les lignes <strong>invalides</strong> te blessent.{" "}
+        {LEVELS.length} paliers. Record {highScore}
       </p>
       <div className="space-y-2">
         <div>
           <div className="mb-1 flex justify-between text-xs text-zinc-500">
             <span>Toi (dev héroïque)</span>
-            <span>{pHp} HP</span>
+            <span>
+              {pHp} / {cfg.playerMax} HP
+            </span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
             <div
               className="h-full bg-emerald-500 transition-[width]"
-              style={{ width: `${(pHp / PLAYER_MAX) * 100}%` }}
+              style={{ width: `${(pHp / cfg.playerMax) * 100}%` }}
             />
           </div>
         </div>
         <div>
           <div className="mb-1 flex justify-between text-xs text-zinc-500">
-            <span>Boss <code>;</code></span>
-            <span>{bHp} HP</span>
+            <span>Boss point-virgule</span>
+            <span>
+              {bHp} / {cfg.bossMax} HP
+            </span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
             <div
               className="h-full bg-violet-500 transition-[width]"
-              style={{ width: `${(bHp / BOSS_MAX) * 100}%` }}
+              style={{ width: `${(bHp / cfg.bossMax) * 100}%` }}
             />
           </div>
         </div>
       </div>
       {phase === "play" && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {MOVES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => play(m)}
-              className="rounded-lg border border-violet-500/30 bg-violet-950/30 p-2 text-left text-sm hover:bg-violet-900/40"
-            >
-              <div className="text-xs text-zinc-500">{m.label}</div>
-              <code className="font-mono text-violet-100">{m.line}</code>
-            </button>
-          ))}
+          {MOVES_BASE.map((m) => {
+            const self = m.good ? 0 : Math.ceil(m.selfDmg * cfg.badScale)
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => play(m)}
+                className="rounded-lg border border-violet-500/30 bg-violet-950/30 p-2 text-left text-sm hover:bg-violet-900/40"
+              >
+                <div className="text-xs text-zinc-500">{m.label}</div>
+                <code className="font-mono text-violet-100">{m.line}</code>
+                {!m.good && (
+                  <div className="text-xs text-rose-300/80">Self : -{self}</div>
+                )}
+              </button>
+            )
+          })}
         </div>
       )}
       {phase === "win" && (
-        <p className="text-center text-emerald-300">Le boss a rendu l’âme. GG.</p>
+        <div className="space-y-2 text-center">
+          <p className="text-emerald-300">Palier éliminé.</p>
+          {levelIdx + 1 < LEVELS.length ? (
+            <button
+              type="button"
+              onClick={nextLevel}
+              className="rounded-xl border border-violet-500/40 bg-violet-500/20 px-4 py-2 text-sm"
+            >
+              Niveau suivant ({LEVELS[levelIdx + 1]?.name})
+            </button>
+          ) : (
+            <p className="text-amber-200">Tu as fini les trois paliers !</p>
+          )}
+        </div>
       )}
       {phase === "lose" && (
-        <p className="text-center text-rose-300">Oubli d’un <code>;</code> fatidique.</p>
+        <p className="text-center text-rose-300">
+          Oubli d’un <code>;</code> fatidique.
+        </p>
       )}
       {phase !== "play" && (
         <div className="text-center">
