@@ -60,7 +60,7 @@ export function RegexRumble({ onReportScore, highScore }: ArcadeGameProps) {
   const [levelIdx, setLevelIdx] = useState(0)
   const [roundInLevel, setRoundInLevel] = useState(0)
   const [input, setInput] = useState("")
-  const [tLeft, setTLeft] = useState(LEVELS[0].seconds)
+  const [tLeft, setTLeft] = useState<number>(LEVELS[0].seconds)
   const [score, setScore] = useState(0)
   const [lastMsg, setLastMsg] = useState("")
   const scoreRef = useRef(0)
