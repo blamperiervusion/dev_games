@@ -36,7 +36,12 @@ export const GAME_LIST: {
   pitch: string
   genre: string
 }[] = [
-  { id: "debug-duck", title: "Debug Duck", pitch: "Trouve les bugs cachés dans le code.", genre: "Puzzle" },
+  {
+    id: "debug-duck",
+    title: "Debug Duck",
+    pitch: "QCM : 50 situations d’erreurs classiques, explication et 3 choix.",
+    genre: "Quiz",
+  },
   { id: "git-race", title: "Git: course vers master", pitch: "Commits, évite les merge conflicts.", genre: "Course" },
   { id: "stack-overflow-run", title: "Stack Overflow: The Game", pitch: "Upvotes, évite les piliers (duplicate).", genre: "Action" },
   { id: "indentation-defender", title: "Indentation Defender", pitch: "Bouclier : bloque l’indentation hérétique.", genre: "Défense" },

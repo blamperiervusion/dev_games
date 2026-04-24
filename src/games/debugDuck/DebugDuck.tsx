@@ -1,207 +1,155 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import type { ArcadeGameProps } from "../types"
+import { DEBUG_QUIZ_QUESTIONS, type DebugQuizQuestion } from "./debugDuckQuestions"
 
-type Row = { text: string; bugId: number | null }
-type LevelDef = { name: string; seconds: number; rows: Row[] }
-
-const LEVELS: LevelDef[] = [
-  {
-    name: "Niveau 1 — Brouillon",
-    seconds: 45,
-    rows: [
-      { text: "const x: string = 42  // oops", bugId: 1 },
-      { text: "return (user as any).nmae", bugId: 2 },
-      { text: "export default App", bugId: null },
-    ],
-  },
-  {
-    name: "Niveau 2 — Code review",
-    seconds: 40,
-    rows: [
-      { text: "if (x = 1) { return true }  ", bugId: 1 },
-      { text: "  const u = null.toString()", bugId: 2 },
-      { text: "  for (i=0;i<10;i++)", bugId: 3 },
-      { text: "  return u", bugId: null },
-    ],
-  },
-  {
-    name: "Niveau 3 — Avant merge",
-    seconds: 38,
-    rows: [
-      { text: "function getUser( id: number ) {", bugId: null },
-      { text: "  const u = null.fetch('/api' + id);", bugId: 1 },
-      { text: "  if (u) return u", bugId: 2 },
-      { text: "  const x: string = 42", bugId: 3 },
-      { text: "  else throw 'NullPointerException'", bugId: 4 },
-      { text: "  return (u as any).nmae", bugId: 5 },
-      { text: "}", bugId: null },
-    ],
-  },
-]
-
-function bugCount(rows: Row[]) {
-  return rows.filter((r) => r.bugId != null).length
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i]!, a[j]!] = [a[j]!, a[i]!]
+  }
+  return a
 }
 
-function keyFor(level: number, bugId: number) {
-  return `${level}-${bugId}`
+type Shuffled = { text: string; isCorrect: boolean }[]
+
+function shuffledFor(q: DebugQuizQuestion): Shuffled {
+  return shuffle(
+    q.options.map((text, i) => ({
+      text,
+      isCorrect: i === q.correctIndex,
+    })),
+  )
 }
+
+type Phase = "ready" | "play" | "end"
 
 export function DebugDuck({ onReportScore, highScore }: ArcadeGameProps) {
-  const [phase, setPhase] = useState<"ready" | "play" | "end">("ready")
-  const [levelIdx, setLevelIdx] = useState(0)
-  const [timeLeft, setTimeLeft] = useState(0)
-  const [found, setFound] = useState<Set<string>>(() => new Set())
-  const foundRef = useRef(found)
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const level = LEVELS[levelIdx]!
-  const rows = level.rows
-  const nBugs = bugCount(rows)
+  const [phase, setPhase] = useState<Phase>("ready")
+  const [index, setIndex] = useState(0)
+  const [good, setGood] = useState(0)
+  const [shuffled, setShuffled] = useState<Shuffled>(() =>
+    shuffledFor(DEBUG_QUIZ_QUESTIONS[0]!),
+  )
+  const [lastWrong, setLastWrong] = useState(false)
+  const [showExplain, setShowExplain] = useState(false)
+  const goodRef = useRef(0)
+  const total = DEBUG_QUIZ_QUESTIONS.length
+  const q = DEBUG_QUIZ_QUESTIONS[index]!
 
-  useEffect(() => {
-    foundRef.current = found
-  }, [found])
-
-  const clearTick = useCallback(() => {
-    if (tickRef.current) {
-      clearInterval(tickRef.current)
-      tickRef.current = null
-    }
+  const start = useCallback(() => {
+    setPhase("play")
+    setIndex(0)
+    setGood(0)
+    goodRef.current = 0
+    setShowExplain(false)
+    setLastWrong(false)
+    setShuffled(shuffledFor(DEBUG_QUIZ_QUESTIONS[0]!))
   }, [])
 
-  const endRun = useCallback(
-    (score: number) => {
-      clearTick()
-      setPhase("end")
-      onReportScore(Math.max(0, Math.floor(score)))
-    },
-    [clearTick, onReportScore],
-  )
-
-  const startLevelTimer = useCallback(
-    (idx: number) => {
-      clearTick()
-      const sec = LEVELS[idx]!.seconds
-      setTimeLeft(sec)
-      const endAt = Date.now() + sec * 1000
-      tickRef.current = setInterval(() => {
-        const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000))
-        setTimeLeft(left)
-        if (left <= 0) {
-          const f = foundRef.current
-          const needed = bugCount(LEVELS[idx]!.rows)
-          const got = [...f].filter((k) => k.startsWith(`${idx}-`)).length
-          if (idx === LEVELS.length - 1) {
-            endRun(got * 100 + 30 * (needed === got ? 1 : 0))
-          } else {
-            endRun(got * 80 + (idx + 1) * 20)
-          }
-        }
-      }, 250)
-    },
-    [clearTick, endRun],
-  )
-
-  const start = () => {
-    setLevelIdx(0)
-    setFound(new Set())
-    setPhase("play")
-    startLevelTimer(0)
-  }
-
-  const toggleBug = (bugId: number) => {
-    if (phase !== "play") return
-    const k = keyFor(levelIdx, bugId)
-    if (found.has(k)) return
-    const next = new Set(found)
-    next.add(k)
-    setFound(next)
-    const allIn = rows
-      .map((r) => r.bugId)
-      .filter((x): x is number => x != null)
-      .every((id) => next.has(keyFor(levelIdx, id)))
-    if (allIn) {
-      if (levelIdx + 1 >= LEVELS.length) {
-        endRun(
-          nBugs * 120 + timeLeft * 5 + 250 + (LEVELS.length - 1) * 40,
-        )
-      } else {
-        clearTick()
-        const ni = levelIdx + 1
-        setLevelIdx(ni)
-        startLevelTimer(ni)
-      }
+  const pick = (i: number) => {
+    if (phase !== "play" || showExplain) return
+    const opt = shuffled[i]
+    if (!opt) return
+    if (opt.isCorrect) {
+      setGood((g) => g + 1)
+      goodRef.current += 1
+    } else {
+      setLastWrong(true)
     }
+    setShowExplain(true)
   }
 
-  const foundThis = rows.filter(
-    (r) => r.bugId && found.has(keyFor(levelIdx, r.bugId)),
-  ).length
+  const onContinue = useCallback(() => {
+    if (index + 1 >= total) {
+      const g = goodRef.current
+      setPhase("end")
+      onReportScore(g * 6 + (g === total ? 200 : 0))
+      return
+    }
+    setShowExplain(false)
+    setLastWrong(false)
+    const ni = index + 1
+    setIndex(ni)
+    setShuffled(shuffledFor(DEBUG_QUIZ_QUESTIONS[ni]!))
+  }, [index, onReportScore, total])
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-2">
+    <div className="mx-auto max-w-2xl space-y-4 p-2 text-left">
       <p className="text-center text-sm text-zinc-400">
-        {level.name} — palier {levelIdx + 1}/{LEVELS.length}. Clique chaque
-        ligne douteuse.
+        QCM : erreurs fréquentes (JS/TS, web, SQL, sécurité, devops, git).{" "}
+        {total} questions, 3 propositions, une seule solution recommandable.
+        Record {highScore}
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-zinc-300">
-        <span>
-          Temps : <strong className="text-cyan-300">{timeLeft}s</strong>
-        </span>
-        <span>
-          Ce palier : {foundThis}/{nBugs}
-        </span>
-        <span>Record : {highScore}</span>
-      </div>
       {phase === "ready" && (
         <div className="text-center">
           <button
             type="button"
             onClick={start}
-            className="rounded-xl border border-violet-500/40 bg-violet-500/20 px-6 py-3 font-semibold text-violet-100 ring-1 ring-inset ring-white/10 hover:bg-violet-500/30"
+            className="rounded-xl border border-violet-500/40 bg-violet-500/20 px-6 py-3 font-semibold text-violet-100"
           >
-            Jouer
+            Démarrer le quiz
           </button>
         </div>
       )}
-      {(phase === "play" || phase === "end") && (
-        <div className="space-y-1 rounded-xl border border-white/10 bg-zinc-900/60 p-4 text-left">
-          {rows.map((row, i) => (
+      {phase === "play" && (
+        <>
+          <p className="text-center text-xs text-cyan-400/90">
+            Question {index + 1} / {total} · Bonnes réponses {good}
+          </p>
+          {q.code && (
+            <pre className="overflow-x-auto rounded-lg border border-white/10 bg-zinc-900/80 p-3 text-sm text-zinc-200">
+              <code>{q.code}</code>
+            </pre>
+          )}
+          <p className="text-sm text-zinc-300">
+            <span className="text-violet-300">Contexte : </span>
+            {q.lead}
+          </p>
+          <p className="text-xs text-zinc-500">Quelle piste de résolution / bonne pratique choisir ?</p>
+          {!showExplain && (
+            <ul className="space-y-2">
+              {shuffled.map((o, i) => (
+                <li key={i}>
+                  <button
+                    type="button"
+                    onClick={() => pick(i)}
+                    className="w-full rounded-lg border border-zinc-600/60 bg-zinc-800/50 px-3 py-2 text-left text-sm text-zinc-100 hover:border-violet-500/50 hover:bg-zinc-800"
+                  >
+                    {String.fromCharCode(65 + i)}. {o.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {showExplain && (
             <div
-              key={`${levelIdx}-${i}`}
-              className="flex flex-wrap items-baseline gap-2 pl-0 font-mono text-sm"
+              className={
+                "rounded-lg border p-3 text-sm " +
+                (lastWrong
+                  ? "border-amber-500/50 bg-amber-950/30 text-amber-100"
+                  : "border-emerald-500/50 bg-emerald-950/20 text-emerald-100")
+              }
             >
-              <span className="w-6 shrink-0 text-zinc-500">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <span
-                className={
-                  row.bugId && found.has(keyFor(levelIdx, row.bugId))
-                    ? "text-emerald-300"
-                    : "text-zinc-200"
-                }
+              <p className="font-medium">
+                {lastWrong ? "Mauvaise réponse. " : "Bonne réponse. "}
+                Rappel :
+              </p>
+              <p className="mt-2 text-zinc-200">{q.explanation}</p>
+              <button
+                type="button"
+                onClick={onContinue}
+                className="mt-4 w-full rounded-lg border border-violet-500/40 bg-violet-500/15 py-2 text-violet-100"
               >
-                {row.text}
-              </span>
-              {row.bugId != null && (
-                <button
-                  type="button"
-                  disabled={
-                    phase === "end" || found.has(keyFor(levelIdx, row.bugId))
-                  }
-                  onClick={() => toggleBug(row.bugId!)}
-                  className="rounded border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-xs text-amber-100 hover:border-amber-300 disabled:opacity-30"
-                >
-                  {found.has(keyFor(levelIdx, row.bugId)) ? "OK" : "Bug ?"}
-                </button>
-              )}
+                {index + 1 < total ? "Question suivante" : "Terminer le quiz"}
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
       {phase === "end" && (
         <p className="text-center text-zinc-300">
-          Partie terminée — le meilleur score est enregistré.
+          Fin : {good} / {total} bonnes réponses. Le score a été enregistré.
         </p>
       )}
     </div>
