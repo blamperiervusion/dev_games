@@ -24,7 +24,7 @@ npm run preview
 - `src/pages/GamePlayPage.tsx` — chargement paresseux d’un mini-jeu
 - `src/games/` — un dossier par jeu (React ou Phaser 3)
 - `src/store/useArcadeStore.ts` — Zustand + persistance
-- `public/arcade-poster.png` — visuel d’en-tête
+- `public/arcade-poster.png` — source 3×3 ; `npm run generate-arcade-covers` régénère `public/arcade-covers/<id>.png` (ordre des cases = `GAMES_ORDER` dans `src/lib/gameIds.ts`)
 
 ## Liste des jeux (ids d’URL)
 

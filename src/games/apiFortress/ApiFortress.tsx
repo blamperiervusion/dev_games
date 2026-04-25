@@ -1,5 +1,7 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import Phaser from "phaser"
+import { GAME_THEME, phaserColorHex } from "../gameThemes"
+import type { GameTheme } from "../gameThemes"
 import type { ArcadeGameProps } from "../types"
 
 const W = 700
@@ -7,7 +9,21 @@ const H = 400
 const GOAL = 56
 const SLOT_X = 220
 
-function createSceneClass(onEnd: (score: number) => void) {
+const WAVE_TITLES = [
+  "Onde 1 — Script kiddies",
+  "Onde 2 — Récursivité d’abuse",
+  "Onde 3 — DDoS du voisin",
+  "Onde 4 — 429 et malentendus",
+] as const
+
+const REQ_LABELS = [
+  "POST /drop",
+  "GET /leak?all=1",
+  "PUT /forbidden",
+  "DELETE *",
+] as const
+
+function createSceneClass(onEnd: (score: number) => void, ph: GameTheme["phaser"]) {
   return class TdScene extends Phaser.Scene {
     gold = 90
     kills = 0
@@ -19,6 +35,7 @@ function createSceneClass(onEnd: (score: number) => void) {
     cycle = 0
     over = false
     t0 = 0
+    label?: Phaser.GameObjects.Text
 
     constructor() {
       super("td")
@@ -27,18 +44,21 @@ function createSceneClass(onEnd: (score: number) => void) {
     create() {
       this.t0 = this.time.now
       this.add
-        .rectangle(GOAL, H / 2, 10, H, 0x22c55e, 0.5)
+        .rectangle(GOAL, H / 2, 10, H, ph.ok, 0.45)
         .setOrigin(0.5, 0.5)
-      this.add.text(12, 10, "Clic : place tour près du slot. [Q] change le type.", {
-        fontSize: "12px",
-        color: "#a1a1aa",
-      })
+      this.label = this.add
+        .text(12, 8, "Clic : tour près du slot. [Q] type d’enforcement.", {
+          fontSize: "12px",
+          color: phaserColorHex(ph.accent2),
+        })
+        .setScrollFactor(0)
+        .setDepth(5)
       this.add
-        .circle(SLOT_X, H * 0.35, 28, 0x1e293b, 0.5)
-        .setStrokeStyle(2, 0x64748b)
+        .circle(SLOT_X, H * 0.35, 28, ph.accent, 0.2)
+        .setStrokeStyle(2, ph.accent2)
       this.add
-        .circle(SLOT_X, H * 0.65, 28, 0x1e293b, 0.5)
-        .setStrokeStyle(2, 0x64748b)
+        .circle(SLOT_X, H * 0.65, 28, ph.accent, 0.2)
+        .setStrokeStyle(2, ph.accent2)
       this.input.keyboard
         ?.addKey(Phaser.Input.Keyboard.KeyCodes.Q)
         ?.on("down", () => {
@@ -52,7 +72,11 @@ function createSceneClass(onEnd: (score: number) => void) {
     spawn() {
       const y = 50 + Math.random() * (H - 100)
       const c = this.add.container(W - 40, y)
-      const t = this.add.text(0, 0, "POST /drop", { fontSize: "12px", color: "#fecaca" })
+      const label = REQ_LABELS[Math.min(this.wave - 1, REQ_LABELS.length - 1)]!
+      const t = this.add.text(0, 0, label, {
+        fontSize: "12px",
+        color: phaserColorHex(ph.danger),
+      })
       t.setOrigin(0.5)
       c.add(t)
       c.setSize(88, 18)
@@ -67,11 +91,11 @@ function createSceneClass(onEnd: (score: number) => void) {
       if (this.over) return
       const costs = [8, 12, 10]
       const k = this.cycle
-      if (this.gold < costs[k]) return
+      if (this.gold < costs[k]!) return
       const slotY = py < H / 2 ? H * 0.35 : H * 0.65
       if (Math.abs(px - SLOT_X) > 140) return
-      this.gold -= costs[k]
-      const col = k === 0 ? 0xa855f7 : k === 1 ? 0xf59e0b : 0x14b8a6
+      this.gold -= costs[k]!
+      const col = k === 0 ? ph.accent2 : k === 1 ? 0xf59e0b : ph.accent
       const g = this.add.circle(SLOT_X, slotY, 12, col)
       g.setData("kind", k)
       g.setData("cd", 0)
@@ -86,6 +110,11 @@ function createSceneClass(onEnd: (score: number) => void) {
 
     update(_: number, delta: number) {
       if (this.over) return
+      const wti = WAVE_TITLES[Math.min(this.wave - 1, WAVE_TITLES.length - 1)]!
+      this.label?.setText(
+        `${wti} · or ${this.gold} — fuites ${this.leaked}/8 · [Q] type`,
+      )
+
       this.spawnAcc += delta
       if (this.spawnAcc > Math.max(1600, 2400 - this.wave * 40)) {
         this.spawnAcc = 0
@@ -141,44 +170,64 @@ function createSceneClass(onEnd: (score: number) => void) {
   }
 }
 
-export function ApiFortress({ onReportScore, highScore }: ArcadeGameProps) {
+export function ApiFortress({ onReportScore, highScore, gameId }: ArcadeGameProps) {
   const host = useRef<HTMLDivElement>(null)
   const onRef = useRef(onReportScore)
+  const [endScore, setEndScore] = useState<number | null>(null)
+  const ph = GAME_THEME[gameId].phaser
   useEffect(() => {
     onRef.current = onReportScore
   }, [onReportScore])
 
   useEffect(() => {
     if (!host.current) return
+    setEndScore(null)
     let done = false
     const SceneClass = createSceneClass((n) => {
       if (done) return
       done = true
+      setEndScore(n)
       onRef.current(n)
-    })
+    }, ph)
     const g = new Phaser.Game({
       type: Phaser.AUTO,
       width: W,
       height: H,
       parent: host.current!,
-      backgroundColor: "#020617",
+      backgroundColor: phaserColorHex(ph.bg),
       physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 } } },
       scene: [SceneClass],
     })
     return () => g.destroy(true)
-  }, [])
+  }, [gameId, ph])
 
   return (
-    <div className="space-y-2 text-center text-sm text-zinc-400">
-      <p>
-        [Q] change le type (violet = auth, orange = rate limit, teal =
-        validation). Clic près du slot pour placer. 8 requêtes au mur = fin.
-        Record {highScore}
-      </p>
+    <div className="space-y-3 text-sm" style={{ color: "var(--arcade-accent-muted)" }}>
+      <div className="arcade-panel p-4 text-left text-center sm:text-left">
+        <p>
+          [Q] changement de règle (auth, rate, validation). Clic près des slots.{" "}
+          <strong>8 requêtes</strong> au gateway = run terminée. Record {highScore}
+        </p>
+      </div>
       <div
-        ref={host}
-        className="mx-auto w-full max-w-[700px] overflow-hidden rounded-lg border border-amber-500/20"
-      />
+        className="relative mx-auto w-full max-w-[700px] overflow-hidden rounded-lg border"
+        style={{ borderColor: "var(--arcade-border)" }}
+      >
+        {endScore !== null && (
+          <div
+            className="absolute inset-0 z-10 flex items-center justify-center p-3"
+            style={{ background: "color-mix(in srgb, var(--arcade-header-bg) 88%, black)" }}
+          >
+            <div className="arcade-panel p-4 text-center">
+              <p className="font-medium" style={{ color: "var(--arcade-accent)" }}>
+                Trop de paquets toxiques atteignent l’API
+              </p>
+              <p className="text-2xl font-bold text-zinc-100">{endScore}</p>
+            </div>
+          </div>
+        )}
+        <div ref={host} className="min-h-[400px] w-full" />
+      </div>
     </div>
   )
 }

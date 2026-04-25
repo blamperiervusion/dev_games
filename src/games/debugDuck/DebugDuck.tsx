@@ -24,7 +24,8 @@ function shuffledFor(q: DebugQuizQuestion): Shuffled {
 
 type Phase = "ready" | "play" | "end"
 
-export function DebugDuck({ onReportScore, highScore }: ArcadeGameProps) {
+export function DebugDuck({ onReportScore, highScore, gameId }: ArcadeGameProps) {
+  void gameId
   const [phase, setPhase] = useState<Phase>("ready")
   const [index, setIndex] = useState(0)
   const [good, setGood] = useState(0)
@@ -76,17 +77,21 @@ export function DebugDuck({ onReportScore, highScore }: ArcadeGameProps) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-2 text-left">
-      <p className="text-center text-sm text-zinc-400">
-        QCM : erreurs fréquentes (JS/TS, web, SQL, sécurité, devops, git).{" "}
-        {total} questions, 3 propositions, une seule solution recommandable.
-        Record {highScore}
-      </p>
+      <div
+        className="text-center text-sm"
+        style={{ color: "var(--arcade-accent-muted)" }}
+      >
+        <p>
+          <strong className="text-zinc-200">Étang QCM :</strong> JS/TS, web, SQL, sécurité, devops, git.{" "}
+          {total} questions · record {highScore}
+        </p>
+      </div>
       {phase === "ready" && (
         <div className="text-center">
           <button
             type="button"
             onClick={start}
-            className="rounded-xl border border-violet-500/40 bg-violet-500/20 px-6 py-3 font-semibold text-violet-100"
+            className="arcade-cta rounded-xl border px-6 py-3 font-semibold"
           >
             Démarrer le quiz
           </button>
@@ -94,16 +99,21 @@ export function DebugDuck({ onReportScore, highScore }: ArcadeGameProps) {
       )}
       {phase === "play" && (
         <>
-          <p className="text-center text-xs text-cyan-400/90">
+          <p
+            className="text-center text-xs"
+            style={{ color: "var(--arcade-accent)" }}
+          >
             Question {index + 1} / {total} · Bonnes réponses {good}
           </p>
           {q.code && (
-            <pre className="overflow-x-auto rounded-lg border border-white/10 bg-zinc-900/80 p-3 text-sm text-zinc-200">
+            <pre
+              className="arcade-panel overflow-x-auto p-3 text-sm text-zinc-200"
+            >
               <code>{q.code}</code>
             </pre>
           )}
           <p className="text-sm text-zinc-300">
-            <span className="text-violet-300">Contexte : </span>
+            <span style={{ color: "var(--arcade-accent)" }}>Contexte : </span>
             {q.lead}
           </p>
           <p className="text-xs text-zinc-500">Quelle piste de résolution / bonne pratique choisir ?</p>
@@ -114,7 +124,7 @@ export function DebugDuck({ onReportScore, highScore }: ArcadeGameProps) {
                   <button
                     type="button"
                     onClick={() => pick(i)}
-                    className="w-full rounded-lg border border-zinc-600/60 bg-zinc-800/50 px-3 py-2 text-left text-sm text-zinc-100 hover:border-violet-500/50 hover:bg-zinc-800"
+                    className="arcade-cta w-full rounded-lg border px-3 py-2 text-left text-sm text-zinc-100"
                   >
                     {String.fromCharCode(65 + i)}. {o.text}
                   </button>
@@ -125,10 +135,10 @@ export function DebugDuck({ onReportScore, highScore }: ArcadeGameProps) {
           {showExplain && (
             <div
               className={
-                "rounded-lg border p-3 text-sm " +
+                "arcade-panel p-3 text-sm " +
                 (lastWrong
-                  ? "border-amber-500/50 bg-amber-950/30 text-amber-100"
-                  : "border-emerald-500/50 bg-emerald-950/20 text-emerald-100")
+                  ? "border-amber-500/50 text-amber-100"
+                  : "border-emerald-500/50 text-emerald-100")
               }
             >
               <p className="font-medium">
@@ -139,7 +149,7 @@ export function DebugDuck({ onReportScore, highScore }: ArcadeGameProps) {
               <button
                 type="button"
                 onClick={onContinue}
-                className="mt-4 w-full rounded-lg border border-violet-500/40 bg-violet-500/15 py-2 text-violet-100"
+                className="arcade-cta mt-4 w-full rounded-lg border py-2"
               >
                 {index + 1 < total ? "Question suivante" : "Terminer le quiz"}
               </button>

@@ -3,7 +3,17 @@ import type { ArcadeGameProps } from "../types"
 
 const TICK_MS = 200
 
-export function CrashProd({ onReportScore, highScore }: ArcadeGameProps) {
+const INCIDENTS = [
+  "Fuite RAM sur le nœud leader",
+  "Full GC bloque 400 ms",
+  "Disque /var plein (logs bruyants)",
+  "Client SLO : latence 99e pire",
+  "Cert TLS qui expire demain",
+  "Redis timeout — thundering herd",
+] as const
+
+export function CrashProd({ onReportScore, highScore, gameId }: ArcadeGameProps) {
+  void gameId
   const [phase, setPhase] = useState<"ready" | "play" | "end">("ready")
   const [stability, setStability] = useState(100)
   const [time, setTime] = useState(0)
@@ -46,10 +56,17 @@ export function CrashProd({ onReportScore, highScore }: ArcadeGameProps) {
         const wave = 1 + Math.min(5, Math.floor(timeRef.current / 22))
         const k = 1 + (wave - 1) * 0.12
         let next = s - (0.44 + Math.random() * 0.28) * k
-        if (Math.random() < 0.07) {
-          const hit = 4 + Math.floor(Math.random() * 6)
-          next -= hit
-          logLine(`ALERTE : incident aléatoire -${hit}`)
+        if (Math.random() < 0.1) {
+          if (Math.random() < 0.5) {
+            const hit = 5 + Math.floor(Math.random() * 5)
+            next -= hit
+            const story = INCIDENTS[Math.floor(Math.random() * INCIDENTS.length)]!
+            logLine(`PAGER : ${story} (-${hit})`)
+          } else {
+            const hit = 4 + Math.floor(Math.random() * 4)
+            next -= hit
+            logLine(`MÉTRO : charge CPU fantôme -${hit}`)
+          }
         }
         if (next <= 0) {
           endGame(timeRef.current)
@@ -73,8 +90,20 @@ export function CrashProd({ onReportScore, highScore }: ArcadeGameProps) {
       boost(18, "Service redémarré.")
     } else if (c === "rollback" || c === "git revert") {
       boost(12, "Rollback appliqué.")
+    } else if (c === "rm -rf" || c === "rm -rf /" || c === "format c:") {
+      setStability((s) => {
+        const n = Math.max(0, s - 24)
+        logLine("!!! Commande destructrice lancée en prod. Panique -24.")
+        return n
+      })
+    } else if (c === "drop database" || c === "truncate users") {
+      setStability((s) => {
+        const n = Math.max(0, s - 30)
+        logLine("!!! Migration sauvage. L’équipe data pleure. -30")
+        return n
+      })
     } else if (c) {
-      logLine(`Commande inconnue: ${c}`)
+      logLine(`Commande inconnue ou dangereuse: ${c}`)
     }
     setCmd("")
   }
@@ -83,12 +112,13 @@ export function CrashProd({ onReportScore, highScore }: ArcadeGameProps) {
 
   return (
     <div className="mx-auto max-w-xl space-y-4 p-2 text-center sm:text-left">
-      <p className="text-sm text-zinc-400">
-        La stabilité baisse en continu. Utilise les actions et commandes
-        <code className="mx-1 rounded bg-zinc-800 px-1">restart</code> ou
-        <code className="mx-1 rounded bg-zinc-800 px-1">rollback</code> pour
-        tenir le plus longtemps.
-      </p>
+      <div className="arcade-panel p-4 text-sm" style={{ color: "var(--arcade-accent-muted)" }}>
+        <p>
+          Le graphe d’incidents s’allume. Essaie <code className="rounded bg-black/30 px-1">restart</code>,{" "}
+          <code className="rounded bg-black/30 px-1">rollback</code> — surtout pas{" "}
+          <code className="text-rose-300">rm -rf /</code>.
+        </p>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-300">
         <span>
           Tenu : <strong className="text-cyan-300">{time.toFixed(1)}s</strong>
@@ -101,17 +131,13 @@ export function CrashProd({ onReportScore, highScore }: ArcadeGameProps) {
       </div>
       {phase === "ready" && (
         <div className="text-center">
-          <button
-            type="button"
-            onClick={start}
-            className="rounded-xl border border-rose-500/40 bg-rose-500/20 px-6 py-3 font-semibold text-rose-50 hover:bg-rose-500/30"
-          >
+          <button type="button" onClick={start} className="arcade-cta rounded-xl border px-6 py-3 font-semibold">
             Démarrer la garde
           </button>
         </div>
       )}
       {(phase === "play" || phase === "end") && (
-        <div className="space-y-3 rounded-xl border border-rose-500/30 bg-rose-950/20 p-4">
+        <div className="arcade-panel space-y-3 p-4">
           <div>
             <div className="mb-1 flex justify-between text-xs text-zinc-400">
               <span>Stabilité serveur</span>

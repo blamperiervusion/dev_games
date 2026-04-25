@@ -20,11 +20,22 @@ const MOVES_BASE: {
   { id: "3", line: "return 0;", good: true, bossDmg: 12, selfDmg: 0, label: "Return clean" },
   { id: "4", line: "if (a) a++", good: false, bossDmg: 0, selfDmg: 6, label: "if sans ;" },
   { id: "5", line: "void run() {}", good: true, bossDmg: 10, selfDmg: 0, label: "Signature propre" },
+  { id: "6", line: "await fetch('/');", good: true, bossDmg: 9, selfDmg: 0, label: "Async propre" },
+  { id: "7", line: "await x()", good: false, bossDmg: 0, selfDmg: 8, label: "await sans paren" },
+  { id: "8", line: "type T = { x: 1 }", good: false, bossDmg: 0, selfDmg: 7, label: "Type bancal" },
+  { id: "9", line: "export const k = 1;", good: true, bossDmg: 11, selfDmg: 0, label: "Export clean" },
+  { id: "10", line: "debugger", good: false, bossDmg: 0, selfDmg: 5, label: "Debug oublié" },
+  { id: "11", line: "function ok() { return 1; }", good: true, bossDmg: 13, selfDmg: 0, label: "Fonction nette" },
+  { id: "12", line: "while (true) break", good: false, bossDmg: 0, selfDmg: 7, label: "while moche" },
+  { id: "13", line: "throw new Error('nope');", good: true, bossDmg: 9, selfDmg: 0, label: "Erreur assumée" },
+  { id: "14", line: ";;", good: false, bossDmg: 0, selfDmg: 9, label: "Double rituel" },
+  { id: "15", line: "import x from 'y';", good: true, bossDmg: 10, selfDmg: 0, label: "Import sûr" },
 ]
 
 type Phase = "play" | "win" | "lose"
 
-export function SemicolonQuest({ onReportScore, highScore }: ArcadeGameProps) {
+export function SemicolonQuest({ onReportScore, highScore, gameId }: ArcadeGameProps) {
+  void gameId
   const [levelIdx, setLevelIdx] = useState(0)
   const cfg = LEVELS[levelIdx] ?? LEVELS[0]
   const [pHp, setPHp] = useState<number>(LEVELS[0].playerMax)
@@ -100,11 +111,13 @@ export function SemicolonQuest({ onReportScore, highScore }: ArcadeGameProps) {
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-4 p-2">
-      <p className="text-center text-sm text-zinc-400">
-        {cfg.name} — les lignes <strong>invalides</strong> te blessent.{" "}
-        {LEVELS.length} paliers. Record {highScore}
-      </p>
+    <div className="mx-auto max-w-3xl space-y-4 p-2">
+      <div className="arcade-panel p-3 text-center text-sm" style={{ color: "var(--arcade-accent-muted)" }}>
+        <p>
+          {cfg.name} — les formes <strong>sans `;`</strong> (quand le boss l’exige) te rongent. {LEVELS.length}{" "}
+          actes. Record {highScore}
+        </p>
+      </div>
       <div className="space-y-2">
         <div>
           <div className="mb-1 flex justify-between text-xs text-zinc-500">
@@ -136,7 +149,7 @@ export function SemicolonQuest({ onReportScore, highScore }: ArcadeGameProps) {
         </div>
       </div>
       {phase === "play" && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {MOVES_BASE.map((m) => {
             const self = m.good ? 0 : Math.ceil(m.selfDmg * cfg.badScale)
             return (
@@ -144,7 +157,7 @@ export function SemicolonQuest({ onReportScore, highScore }: ArcadeGameProps) {
                 key={m.id}
                 type="button"
                 onClick={() => play(m)}
-                className="rounded-lg border border-violet-500/30 bg-violet-950/30 p-2 text-left text-sm hover:bg-violet-900/40"
+                className="arcade-cta rounded-lg border p-2 text-left text-sm"
               >
                 <div className="text-xs text-zinc-500">{m.label}</div>
                 <code className="font-mono text-violet-100">{m.line}</code>

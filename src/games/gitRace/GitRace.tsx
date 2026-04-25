@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import Phaser from "phaser"
+import { type GameTheme, GAME_THEME, phaserColorHex } from "../gameThemes"
 import type { ArcadeGameProps } from "../types"
 
 const W = 800
@@ -8,9 +9,16 @@ const WORLD_W = 2200
 const GOAL_X = 1950
 const LANES = [160, 240, 320, 400]
 
+const WAVE_NAMES = [
+  "feature/chaos",
+  "feature/rebase-hell",
+  "feature/ci-green",
+  "release/close",
+] as const
+
 type Player = Phaser.GameObjects.Rectangle & { body: Phaser.Physics.Arcade.Body }
 
-function createSceneClass(onEnd: (score: number) => void) {
+function createSceneClass(onEnd: (score: number) => void, ph: GameTheme["phaser"]) {
   return class GitRaceScene extends Phaser.Scene {
     player!: Player
     cursors?: Phaser.Types.Input.Keyboard.CursorKeys
@@ -22,6 +30,7 @@ function createSceneClass(onEnd: (score: number) => void) {
     endCalled = false
     commits: Phaser.GameObjects.Arc[] = []
     conflicts: Phaser.GameObjects.Rectangle[] = []
+    waveLabel?: Phaser.GameObjects.Text
 
     constructor() {
       super("GitRaceScene")
@@ -32,15 +41,23 @@ function createSceneClass(onEnd: (score: number) => void) {
       this.cursors = this.input.keyboard?.createCursorKeys()
       for (let x = 0; x < WORLD_W; x += 180) {
         for (const y of LANES) {
-          this.add.rectangle(x, y, 40, 6, 0x5b21b6, 0.35)
+          this.add.rectangle(x, y, 40, 6, ph.accent, 0.25)
         }
       }
       this.add
-        .rectangle(GOAL_X, H / 2, 24, 420, 0x22c55e, 0.35)
+        .rectangle(GOAL_X, H / 2, 24, 420, ph.ok, 0.4)
         .setOrigin(0.5, 0.5)
       this.add
-        .text(GOAL_X, 32, "master", { fontSize: "20px", color: "#86efac" })
+        .text(GOAL_X, 32, "main", { fontSize: "20px", color: phaserColorHex(ph.accent) })
         .setOrigin(0.5, 0)
+
+      this.waveLabel = this.add
+        .text(24, 10, "Sprint : " + WAVE_NAMES[0], {
+          fontSize: "13px",
+          color: phaserColorHex(ph.accent2),
+        })
+        .setScrollFactor(0)
+        .setDepth(20)
 
       const taken: { x: number; y: number; r: number }[] = []
       const minD = 52
@@ -56,7 +73,7 @@ function createSceneClass(onEnd: (score: number) => void) {
           const x = 180 + (i * 150 + k * 17) % (GOAL_X - 300)
           const y = LANES[i % LANES.length]! + (k % 2 === 0 ? 0 : 22)
           if (ok(x, y, 8)) {
-            const c = this.add.circle(x, y, 8, 0xfacc15)
+            const c = this.add.circle(x, y, 8, ph.accent2)
             this.commits.push(c)
             addDot(x, y, 8)
             break
@@ -68,7 +85,7 @@ function createSceneClass(onEnd: (score: number) => void) {
           const x = 400 + (j * 260 + k * 11) % (GOAL_X - 500)
           const y = LANES[(j * 2 + 1) % LANES.length]! + 30 * ((k + j) % 2)
           if (ok(x, y, 32)) {
-            const r = this.add.rectangle(x, y, 64, 26, 0xb91c1c, 0.7)
+            const r = this.add.rectangle(x, y, 64, 26, ph.danger, 0.7)
             this.add.text(x - 20, y - 6, "merge", { fontSize: "10px", color: "#fff" })
             this.conflicts.push(r)
             addDot(x, y, 32)
@@ -76,7 +93,7 @@ function createSceneClass(onEnd: (score: number) => void) {
           }
         }
       }
-      this.player = this.add.rectangle(100, 240, 28, 18, 0x38bdf8) as Player
+      this.player = this.add.rectangle(100, 240, 28, 18, ph.accent2) as Player
       this.physics.add.existing(this.player, false)
       this.player.body.setCollideWorldBounds(true)
       this.physics.world.setBounds(0, 0, WORLD_W, H)
@@ -94,6 +111,9 @@ function createSceneClass(onEnd: (score: number) => void) {
     update() {
       if (this.finished) return
       const t = this.time.now
+      const seg = Phaser.Math.Clamp(Math.floor((this.player.x - 200) / 500), 0, WAVE_NAMES.length - 1)
+      this.waveLabel?.setText("Sprint : " + WAVE_NAMES[seg]!)
+
       let s = this.speed
       if (t < this.slowUntil) s *= 0.32
       this.player.body.setVelocityX(s)
@@ -140,28 +160,32 @@ function createSceneClass(onEnd: (score: number) => void) {
   }
 }
 
-export function GitRace({ onReportScore, highScore }: ArcadeGameProps) {
+export function GitRace({ onReportScore, highScore, gameId }: ArcadeGameProps) {
   const host = useRef<HTMLDivElement>(null)
   const gRef = useRef<Phaser.Game | null>(null)
   const onEndRef = useRef(onReportScore)
+  const [endScore, setEndScore] = useState<number | null>(null)
+  const ph = GAME_THEME[gameId].phaser
   useEffect(() => {
     onEndRef.current = onReportScore
   }, [onReportScore])
 
   useEffect(() => {
     if (!host.current) return
+    setEndScore(null)
     let done = false
     const SceneClass = createSceneClass((score) => {
       if (done) return
       done = true
+      setEndScore(score)
       onEndRef.current(score)
-    })
+    }, ph)
     const g = new Phaser.Game({
       type: Phaser.AUTO,
       width: W,
       height: H,
       parent: host.current!,
-      backgroundColor: "#0f172a",
+      backgroundColor: phaserColorHex(ph.bg),
       physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 } } },
       scene: [SceneClass],
     })
@@ -170,18 +194,46 @@ export function GitRace({ onReportScore, highScore }: ArcadeGameProps) {
       g.destroy(true)
       gRef.current = null
     }
-  }, [])
+  }, [gameId, ph])
 
   return (
-    <div className="space-y-2 text-center text-sm text-zinc-400">
-      <p>
-        Flèches haut / bas. Collecte des commits, évite le rouge. Atteins la
-        zone <code>master</code> · record {highScore}
-      </p>
+    <div
+      className="space-y-3 text-sm"
+      style={{ color: "var(--arcade-accent-muted, #a1a1aa)" }}
+    >
+      <div className="arcade-panel p-4 text-left">
+        <p>
+          Piste d’intégration : collecte des <span style={{ color: "var(--arcade-accent)" }}>commits</span>{" "}
+          (cercles), évite le <span className="text-rose-300">merge conflict</span>. Atteins
+          <code
+            className="mx-1 rounded px-1"
+            style={{ background: "var(--arcade-panel)" }}
+          >
+            main
+          </code>
+          . Flèches haut / bas. Record <strong className="text-zinc-200">{highScore}</strong>
+        </p>
+      </div>
       <div
-        ref={host}
-        className="mx-auto w-full max-w-[800px] overflow-hidden rounded-lg border border-white/10"
-      />
+        className="relative mx-auto w-full max-w-[800px] overflow-hidden rounded-lg border"
+        style={{ borderColor: "var(--arcade-border)" }}
+      >
+        {endScore !== null && (
+          <div
+            className="absolute inset-0 z-10 flex items-center justify-center p-4"
+            style={{ background: "color-mix(in srgb, var(--arcade-header-bg) 90%, black)" }}
+          >
+            <div className="arcade-panel max-w-sm p-4 text-center">
+              <p className="text-base font-semibold" style={{ color: "var(--arcade-accent)" }}>
+                Arrivée sur main
+              </p>
+              <p className="mt-1 text-2xl font-bold text-zinc-100">{endScore}</p>
+              <p className="text-xs text-zinc-500">Rejouer depuis la barre pour relancer le sprint.</p>
+            </div>
+          </div>
+        )}
+        <div ref={host} className="min-h-[480px] w-full" />
+      </div>
     </div>
   )
 }

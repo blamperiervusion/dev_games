@@ -21,3 +21,19 @@ body {
 ::selection {
   background: color-mix(in srgb, #a855f7 50%, transparent);
 }
+
+/* Thèmes par jeu (variables posées sur le shell — voir gameThemes.ts) */
+.arcade-panel {
+  background: var(--arcade-panel, rgba(24, 24, 27, 0.55));
+  border: 1px solid var(--arcade-border, rgba(255, 255, 255, 0.1));
+  border-radius: 1rem;
+}
+
+.arcade-cta {
+  border-color: var(--arcade-border, rgba(255, 255, 255, 0.15));
+  color: var(--arcade-accent, #e4e4e7);
+  background: color-mix(in srgb, var(--arcade-accent, #a1a1aa) 12%, transparent);
+}
+.arcade-cta:hover {
+  background: color-mix(in srgb, var(--arcade-accent, #a1a1aa) 22%, transparent);
+}

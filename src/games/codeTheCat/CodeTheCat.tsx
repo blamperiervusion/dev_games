@@ -1,62 +1,12 @@
 import { useState } from "react"
+import { CODE_THE_CAT_PUZZLES } from "./codeTheCatPuzzles"
 import type { ArcadeGameProps } from "../types"
 
-type Step = { label: string; id: string }
+const PUZZLES = CODE_THE_CAT_PUZZLES
+const totalBonus = () => PUZZLES.reduce((a, p) => a + p.bonus, 0)
 
-const PUZZLES: {
-  name: string
-  goal: string
-  order: string[]
-  steps: Step[]
-  bonus: number
-}[] = [
-  {
-    name: "Niv. 1",
-    goal: "Le chat doit d’abord manger, puis coder.",
-    order: ["eat", "code"],
-    steps: [
-      { id: "code", label: "coder();" },
-      { id: "eat", label: "manger();" },
-    ],
-    bonus: 100,
-  },
-  {
-    name: "Niv. 2",
-    goal: "Matin : réveil, manger, puis code.",
-    order: ["wake", "eat", "code"],
-    steps: [
-      { id: "eat", label: "manger();" },
-      { id: "code", label: "coder();" },
-      { id: "wake", label: "réveil();" },
-    ],
-    bonus: 200,
-  },
-  {
-    name: "Niv. 3",
-    goal: "Si faim : manger, puis toujours finir en codant (ignore « dormir » ici).",
-    order: ["ifhungry", "eat", "code"],
-    steps: [
-      { id: "ifhungry", label: "if (faim)" },
-      { id: "dormir", label: "dormir();" },
-      { id: "eat", label: "manger();" },
-      { id: "code", label: "coder();" },
-    ],
-    bonus: 350,
-  },
-  {
-    name: "Niv. 4",
-    goal: "Refactor, tests, commit.",
-    order: ["refactor", "test", "commit"],
-    steps: [
-      { id: "commit", label: "commit();" },
-      { id: "refactor", label: "refactor();" },
-      { id: "test", label: "tests();" },
-    ],
-    bonus: 500,
-  },
-]
-
-export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
+export function CodeTheCat({ onReportScore, highScore, gameId }: ArcadeGameProps) {
+  void gameId
   const [round, setRound] = useState(0)
   const [sequence, setSequence] = useState<string[]>([])
   const [msg, setMsg] = useState("")
@@ -66,21 +16,23 @@ export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
 
   const push = (id: string) => {
     if (done) return
+    if (!puzzle) return
     if (sequence.length >= puzzle.order.length) return
     setSequence((s) => [...s, id])
   }
 
   const check = () => {
     if (done) return
+    if (!puzzle) return
     const ok = puzzle.order.every((id, i) => sequence[i] === id)
     if (!ok) {
-      setMsg("Mauvais ordre — clique « Effacer » et réessaie.")
+      setMsg("Mauvais ordre — clique « Effacer » et réessaie. Les pièges comptent aussi.")
       return
     }
-    setMsg("Parfait ! Le chat miaule de joie.")
+    setMsg("Parfait. Le chat ronronne en UTF-8.")
     const newRound = round + 1
     if (newRound >= PUZZLES.length) {
-      onReportScore(PUZZLES.reduce((a, p) => a + p.bonus, 0) + 100)
+      onReportScore(totalBonus() + 200)
     } else {
       onReportScore(
         PUZZLES.slice(0, newRound).reduce((a, p) => a + p.bonus, 0) + 50,
@@ -96,29 +48,40 @@ export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-4 p-2 text-center">
-      <p className="text-sm text-zinc-400">
-        {round + 1}/{PUZZLES.length} ateliers. Clique les blocs dans l’ordre, puis
-        valide. Record {highScore}
-      </p>
+    <div className="mx-auto max-w-2xl space-y-4 p-2 text-center">
+      <div className="arcade-panel p-4 text-left text-sm" style={{ color: "var(--arcade-accent-muted)" }}>
+        <p>
+          <strong style={{ color: "var(--arcade-accent)" }}>{PUZZLES.length} ateliers</strong> logiques. Clique
+          les blocs dans l’ordre, puis valide. Les cartes en trop sont des <em>leurres</em> — clique-les
+          seulement si la consigne le demande. Record {highScore}
+        </p>
+      </div>
       {!done && puzzle && (
         <>
-          <p className="text-sm font-medium text-cyan-300/90">{puzzle.name}</p>
-          <p className="font-medium text-violet-200">{puzzle.goal}</p>
+          <p
+            className="text-sm font-medium"
+            style={{ color: "var(--arcade-accent)" }}
+          >
+            {puzzle.name} — {round + 1}/{PUZZLES.length}
+          </p>
+          <p className="font-medium" style={{ color: "var(--arcade-accent-muted)" }}>
+            {puzzle.goal}
+          </p>
           <p className="text-xs text-zinc-500">
             Chaîne :{" "}
-            {sequence.length ? sequence.join(" → ") : "(clique des blocs)"}
+            {sequence.length ? sequence.join(" → ") : "(clique des blocs)"} · cible {puzzle.order.length} bloc
+            {puzzle.order.length > 1 ? "s" : ""}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            {puzzle.steps.map((s) => (
+            {puzzle.steps.map((s, si) => (
               <button
-                key={s.id}
+                key={`${round}-${si}-${s.id}`}
                 type="button"
                 onClick={() => {
                   setMsg("")
                   push(s.id)
                 }}
-                className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 font-mono text-sm text-fuchsia-100 hover:bg-fuchsia-500/20"
+                className="arcade-cta rounded-lg border px-3 py-2 font-mono text-sm"
               >
                 {s.label}
               </button>
@@ -128,9 +91,9 @@ export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
             <button
               type="button"
               onClick={check}
-              className="rounded-xl border border-white/20 bg-zinc-800 px-5 py-2 text-sm"
+              className="arcade-cta rounded-xl border px-5 py-2 text-sm font-medium"
             >
-              Valider
+              Valider la séquence
             </button>
             <button
               type="button"
@@ -143,7 +106,9 @@ export function CodeTheCat({ onReportScore, highScore }: ArcadeGameProps) {
         </>
       )}
       {done && (
-        <p className="text-emerald-300">Tous les ateliers complétés ! Miaou.</p>
+        <p className="text-lg font-medium" style={{ color: "var(--arcade-accent)" }}>
+          Tous les ateliers complétés — miaou de victoire.
+        </p>
       )}
       {msg && <p className="text-sm text-zinc-300">{msg}</p>}
     </div>

@@ -1,5 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react"
 import type { GameId } from "../lib/gameIds"
+import { GAME_COVER, GAME_THEME, type GameTheme } from "./gameThemes"
 import type { ArcadeGameProps } from "./types"
 
 export type GameLoader = LazyExoticComponent<ComponentType<ArcadeGameProps>>
@@ -30,12 +31,16 @@ export const GAME_LOADERS: Record<GameId, () => Promise<{ default: ComponentType
     import("./apiFortress/ApiFortress").then((m) => ({ default: m.ApiFortress })),
 }
 
-export const GAME_LIST: {
+export type GameListEntry = {
   id: GameId
   title: string
   pitch: string
   genre: string
-}[] = [
+  cover: (typeof GAME_COVER)[GameId]
+  theme: GameTheme
+}
+
+const GAME_BASE: Omit<GameListEntry, "cover" | "theme">[] = [
   {
     id: "debug-duck",
     title: "Debug Duck",
@@ -51,6 +56,12 @@ export const GAME_LIST: {
   { id: "regex-rumble", title: "Regex Rumble", pitch: "Une chaîne pour deux expressions régulières.", genre: "Combat" },
   { id: "api-fortress", title: "API Fortress", pitch: "Tours pour stopper le trafic malveillant.", genre: "Tower defense" },
 ]
+
+export const GAME_LIST: GameListEntry[] = GAME_BASE.map((g) => ({
+  ...g,
+  cover: GAME_COVER[g.id],
+  theme: GAME_THEME[g.id],
+}))
 
 export const lazyById: Record<GameId, GameLoader> = {
   "debug-duck": lazy(GAME_LOADERS["debug-duck"]),
